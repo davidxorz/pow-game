@@ -1,0 +1,7 @@
+"RPG-7" 1 0
+"Howitzer Shell" 2 2
+"V2 Rocket" 3 5
+"Cruise Missile" 5 10
+"Atomic Bomb" 10 25
+"Hydrogen Bomb" 16 45
+
