@@ -4,6 +4,7 @@ import random
 import pygame
 
 from pow import constants as c
+from pow.ai import AI_NAMES, asinus_turn, ms_kuz_turn, penguin_turn
 from pow.data import load_killed_phrases, load_weapons
 from pow.draw import sy
 from pow.terrain import Terrain
@@ -11,7 +12,7 @@ from pow.tank import Tank
 
 
 class Game:
-    def __init__(self, num_players=2, wall=c.WALL_NORMAL, trace=False, real_time=True, rng=None):
+    def __init__(self, num_humans=1, ai_levels=(1,), wall=c.WALL_NORMAL, trace=False, real_time=True, rng=None):
         pygame.init()
         self.screen = pygame.display.set_mode((c.WIDTH, c.HEIGHT))
         pygame.display.set_caption("The Physics of War")
@@ -20,7 +21,9 @@ class Game:
         self.terrain = Terrain()
         self.tanks = []
         self.order = []
-        self.num_players = num_players
+        self.num_humans = num_humans
+        self.ai_levels = list(ai_levels)
+        self.num_players = num_humans + len(self.ai_levels)
         self.wall = wall
         self.trace = trace
         self.real_time = real_time
@@ -39,7 +42,10 @@ class Game:
                 tank = self.tanks[index]
                 if tank.dead:
                     continue
-                self.take_turn(tank)
+                if tank.ai_level == 0:
+                    self.take_turn(tank)
+                else:
+                    self.ai_take_turn(tank)
                 if self.quit or len([t for t in self.tanks if not t.dead]) <= 1:
                     break
         self.show_winner()
@@ -51,7 +57,12 @@ class Game:
         for i, block in enumerate(blocks):
             x = block * c.BLOCK_WIDTH - c.BLOCK_WIDTH // 2
             y = self.terrain.height_at(x) + 1
-            self.tanks.append(Tank(x=x, y=y, color_index=i, name=f"Player {i + 1}"))
+            if i < self.num_humans:
+                self.tanks.append(Tank(x=x, y=y, color_index=i, name=f"Player {i + 1}"))
+            else:
+                level = self.ai_levels[i - self.num_humans]
+                name = f"{AI_NAMES[level]}{i - self.num_humans + 1}"
+                self.tanks.append(Tank(x=x, y=y, color_index=i, name=name, ai_level=level))
         self.order = list(range(self.num_players))
         self.rng.shuffle(self.order)
         self.draw_scene()
@@ -59,6 +70,18 @@ class Game:
     def take_turn(self, tank):
         if not self.aim(tank):
             return
+        if tank.weapon != 0:
+            tank.inventory[tank.weapon] -= 1
+        self.combat_flight(tank)
+        self.draw_scene()
+
+    def ai_take_turn(self, tank):
+        if tank.ai_level == 1:
+            penguin_turn(self, tank)
+        elif tank.ai_level == 2:
+            ms_kuz_turn(self, tank)
+        else:
+            asinus_turn(self, tank)
         if tank.weapon != 0:
             tank.inventory[tank.weapon] -= 1
         self.combat_flight(tank)

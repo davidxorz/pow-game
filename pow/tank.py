@@ -11,5 +11,6 @@ class Tank:
     yv: int = 20
     health: int = 5
     dead: bool = False
+    ai_level: int = 0
     weapon: int = 0
     inventory: list = field(default_factory=lambda: [32767, 0, 0, 0, 0, 0])
