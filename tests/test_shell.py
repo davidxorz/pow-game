@@ -84,5 +84,10 @@ class WrapTests(ShellTestCase):
             self.assertLessEqual(self.shell.small_font.size(line)[0], 200)
 
 
+class KeyRepeatTests(ShellTestCase):
+    def test_key_repeat_enabled(self):
+        self.assertEqual(pygame.key.get_repeat(), (250, 60))
+
+
 if __name__ == "__main__":
     unittest.main()

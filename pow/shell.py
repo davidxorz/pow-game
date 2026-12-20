@@ -13,6 +13,7 @@ AI_MENU_NAMES = {1: "Penguinis", 2: "Ms. Kuz", 3: "Asinus"}
 class Shell:
     def __init__(self):
         pygame.init()
+        pygame.key.set_repeat(250, 60)
         self.screen = pygame.display.set_mode((c.WIDTH, c.HEIGHT))
         pygame.display.set_caption("The Physics of War")
         self.font = pygame.font.Font(None, 28)
