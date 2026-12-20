@@ -115,6 +115,36 @@ def prompt_number(shell, prompt, low, high):
     return low
 
 
+def prompt_int(shell, prompt, low, high):
+    text = ""
+    while shell.running:
+        shell.draw_background()
+        label = shell.font.render(prompt, True, c.TEXT_COLOR)
+        shell.screen.blit(label, (60, 180))
+        entry = shell.font.render(text + "_", True, c.TEXT_COLOR)
+        shell.screen.blit(entry, (60, 230))
+        pygame.display.flip()
+        event = pygame.event.wait()
+        if event.type == pygame.QUIT:
+            shell.running = False
+            return low
+        if event.type != pygame.KEYDOWN:
+            continue
+        if event.key == pygame.K_RETURN:
+            value = int(text) if text else 0
+            if low <= value <= high:
+                return value
+        elif event.key == pygame.K_BACKSPACE:
+            text = text[:-1]
+        elif event.key == pygame.K_ESCAPE:
+            if shell.confirm_quit():
+                shell.running = False
+                return low
+        elif event.unicode and event.unicode.isdigit() and len(text) < 3:
+            text += event.unicode
+    return low
+
+
 def show_text_pages(shell, title, lines):
     wrapped = []
     for line in lines:

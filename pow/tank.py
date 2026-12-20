@@ -14,3 +14,7 @@ class Tank:
     ai_level: int = 0
     weapon: int = 0
     inventory: list = field(default_factory=lambda: [32767, 0, 0, 0, 0, 0])
+    wins: int = 0
+    kills: int = 0
+    points: int = 0
+    money: int = 0

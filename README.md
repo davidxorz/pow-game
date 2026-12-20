@@ -18,6 +18,11 @@ Run the game and use the main menu: Declare War (choose human/AI players and
 their names), Mission Briefing (controls and rules), View Intro, Options
 (missile trace and wall behavior), Declare Ceasefire (quit).
 
+Matches consist of multiple rounds (choose 10, 20, 50, 100, or a custom number
+when declaring war). Between rounds the scoreboard updates and players spend
+their cash in the weapon shop. Kills earn $5 and 5 points; winning a round
+earns $10 and 10 points.
+
 Controls in a match: arrow keys fine-tune angle/speed, numpad 4/6/8/5 for coarse
 adjustment, TAB switches weapons, ENTER fires, ESC quits.
 

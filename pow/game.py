@@ -7,12 +7,13 @@ from pow import constants as c
 from pow.ai import AI_NAMES, asinus_turn, ms_kuz_turn, penguin_turn
 from pow.data import load_killed_phrases, load_weapons
 from pow.draw import sy
+from pow.meta import purchase_phase, show_scoreboard
 from pow.terrain import Terrain
 from pow.tank import Tank
 
 
 class Game:
-    def __init__(self, num_humans=1, ai_levels=(1,), wall=c.WALL_NORMAL, trace=False, real_time=True, rng=None, player_names=None):
+    def __init__(self, num_humans=1, ai_levels=(1,), wall=c.WALL_NORMAL, trace=False, real_time=True, rng=None, player_names=None, num_rounds=1):
         pygame.init()
         self.screen = pygame.display.set_mode((c.WIDTH, c.HEIGHT))
         pygame.display.set_caption("The Physics of War")
@@ -24,6 +25,7 @@ class Game:
         self.num_humans = num_humans
         self.ai_levels = list(ai_levels)
         self.player_names = player_names
+        self.num_rounds = num_rounds
         self.num_players = num_humans + len(self.ai_levels)
         self.wall = wall
         self.trace = trace
@@ -35,7 +37,54 @@ class Game:
         self.running = True
 
     def run(self):
-        self.setup()
+        self.setup_players()
+        while self.running and not self.quit:
+            self.setup_round()
+            self.play_round()
+            if self.quit:
+                break
+            self.finish_round()
+            self.rounds_played += 1
+            show_scoreboard(self, final=self.rounds_played >= self.num_rounds)
+            if self.quit or self.rounds_played >= self.num_rounds:
+                break
+            purchase_phase(self)
+
+    def setup_players(self):
+        self.tanks = []
+        for i in range(self.num_players):
+            if i < self.num_humans:
+                name = self.player_names[i] if self.player_names else f"Player {i + 1}"
+                self.tanks.append(Tank(x=0, y=0, color_index=i, name=name))
+            else:
+                level = self.ai_levels[i - self.num_humans]
+                name = f"{AI_NAMES[level]}{i - self.num_humans + 1}"
+                self.tanks.append(Tank(x=0, y=0, color_index=i, name=name, ai_level=level))
+        self.order = list(range(self.num_players))
+        self.rng.shuffle(self.order)
+        self.rounds_played = 0
+
+    def setup_round(self):
+        self.terrain.generate(self.rng)
+        blocks = self.rng.sample(range(1, c.BLOCK_COUNT + 1), self.num_players)
+        for i, block in enumerate(blocks):
+            tank = self.tanks[i]
+            tank.x = block * c.BLOCK_WIDTH - c.BLOCK_WIDTH // 2
+            tank.y = self.terrain.height_at(tank.x) + 1
+            tank.xv, tank.yv = 0, 20
+            tank.health = 5
+            tank.dead = False
+            tank.weapon = 0
+        self.round_kills = [0] * self.num_players
+        self.death_order = []
+        self.counted_dead = [False] * self.num_players
+        self.draw_scene()
+
+    def setup(self):
+        self.setup_players()
+        self.setup_round()
+
+    def play_round(self):
         while self.running and not self.quit:
             if len([t for t in self.tanks if not t.dead]) <= 1:
                 break
@@ -44,38 +93,44 @@ class Game:
                 if tank.dead:
                     continue
                 if tank.ai_level == 0:
-                    self.take_turn(tank)
+                    kills = self.take_turn(tank)
                 else:
-                    self.ai_take_turn(tank)
+                    kills = self.ai_take_turn(tank)
+                self.round_kills[index] += kills
+                self.record_deaths()
                 if self.quit or len([t for t in self.tanks if not t.dead]) <= 1:
                     break
-        self.show_winner()
 
-    def setup(self):
-        self.terrain.generate(self.rng)
-        blocks = self.rng.sample(range(1, c.BLOCK_COUNT + 1), self.num_players)
-        self.tanks = []
-        for i, block in enumerate(blocks):
-            x = block * c.BLOCK_WIDTH - c.BLOCK_WIDTH // 2
-            y = self.terrain.height_at(x) + 1
-            if i < self.num_humans:
-                name = self.player_names[i] if self.player_names else f"Player {i + 1}"
-                self.tanks.append(Tank(x=x, y=y, color_index=i, name=name))
-            else:
-                level = self.ai_levels[i - self.num_humans]
-                name = f"{AI_NAMES[level]}{i - self.num_humans + 1}"
-                self.tanks.append(Tank(x=x, y=y, color_index=i, name=name, ai_level=level))
-        self.order = list(range(self.num_players))
-        self.rng.shuffle(self.order)
-        self.draw_scene()
+    def record_deaths(self):
+        for i, t in enumerate(self.tanks):
+            if t.dead and not self.counted_dead[i]:
+                self.counted_dead[i] = True
+                self.death_order.append(i)
+
+    def finish_round(self):
+        self.record_deaths()
+        alive = [i for i, t in enumerate(self.tanks) if not t.dead]
+        if len(alive) == 1:
+            winner = self.tanks[alive[0]]
+            winner.wins += 1
+            winner.points += 10
+            winner.money += 10
+            self.order = self.death_order + alive
+        elif len(self.death_order) == self.num_players:
+            self.order = list(self.death_order)
+        for i, t in enumerate(self.tanks):
+            t.kills += self.round_kills[i]
+            t.points += self.round_kills[i] * 5
+            t.money += self.round_kills[i] * 5
 
     def take_turn(self, tank):
         if not self.aim(tank):
-            return
+            return 0
         if tank.weapon != 0:
             tank.inventory[tank.weapon] -= 1
-        self.combat_flight(tank)
+        kills = self.combat_flight(tank)
         self.draw_scene()
+        return kills
 
     def ai_take_turn(self, tank):
         if tank.ai_level == 1:
@@ -86,8 +141,9 @@ class Game:
             asinus_turn(self, tank)
         if tank.weapon != 0:
             tank.inventory[tank.weapon] -= 1
-        self.combat_flight(tank)
+        kills = self.combat_flight(tank)
         self.draw_scene()
+        return kills
 
     def initial_aim(self, tank):
         if tank.xv == 0:
@@ -302,17 +358,6 @@ class Game:
                 if event.key == pygame.K_n:
                     self.draw_scene()
                     return False
-
-    def show_winner(self):
-        alive = [t for t in self.tanks if not t.dead]
-        if len(alive) == 1 and not self.quit:
-            self.draw_centered(f"{alive[0].name} wins!")
-            if self.real_time:
-                while True:
-                    event = pygame.event.wait()
-                    if event.type == pygame.QUIT or event.type == pygame.KEYDOWN:
-                        break
-        self.running = False
 
     def pause(self, ms):
         if self.real_time:
