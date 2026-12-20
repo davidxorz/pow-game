@@ -4,7 +4,7 @@ from pow import constants as c
 from pow.data import load_quoted_lines
 from pow.draw import sy
 from pow.game import Game
-from pow.widgets import Menu, prompt_number, show_text_pages, text_input
+from pow.widgets import Menu, prompt_int, prompt_number, show_text_pages, text_input
 
 WALL_NAMES = {c.WALL_NORMAL: "NORMAL", c.WALL_WRAP: "WRAP-AROUND", c.WALL_RUBBER: "RUBBER"}
 AI_MENU_NAMES = {1: "Penguinis", 2: "Ms. Kuz", 3: "Asinus"}
@@ -61,8 +61,17 @@ class Shell:
             if not self.running or level is None:
                 return
             ai_levels.append(level + 1)
+        choice = Menu(self, "How many rounds?", ["10", "20", "50", "100", "Other (1-100)"]).show()
+        if not self.running or choice is None:
+            return
+        if choice == 4:
+            rounds = prompt_int(self, "Enter number of rounds (1-100):", 1, 100)
+        else:
+            rounds = [10, 20, 50, 100][choice]
+        if not self.running:
+            return
         game = Game(num_humans=humans, ai_levels=ai_levels, wall=self.wall, trace=self.trace,
-                    player_names=names)
+                    player_names=names, num_rounds=rounds)
         game.run()
 
     def briefing_menu(self):
