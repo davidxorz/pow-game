@@ -15,6 +15,7 @@ from pow.tank import Tank
 class Game:
     def __init__(self, num_humans=1, ai_levels=(1,), wall=c.WALL_NORMAL, trace=False, real_time=True, rng=None, player_names=None, num_rounds=1):
         pygame.init()
+        pygame.key.set_repeat(250, 40)
         self.screen = pygame.display.set_mode((c.WIDTH, c.HEIGHT))
         pygame.display.set_caption("The Physics of War")
         self.weapons = load_weapons()
