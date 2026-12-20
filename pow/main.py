@@ -1,11 +1,11 @@
 import pygame
 
-from pow.game import Game
+from pow.shell import Shell
 
 
 def main():
-    game = Game()
-    game.run()
+    shell = Shell()
+    shell.run()
     pygame.quit()
 
 
