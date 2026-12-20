@@ -1,0 +1,346 @@
+import math
+import random
+
+import pygame
+
+from pow import constants as c
+from pow.data import load_killed_phrases, load_weapons
+from pow.draw import sy
+from pow.terrain import Terrain
+from pow.tank import Tank
+
+
+class Game:
+    def __init__(self, num_players=2, wall=c.WALL_NORMAL, trace=False, real_time=True, rng=None):
+        pygame.init()
+        self.screen = pygame.display.set_mode((c.WIDTH, c.HEIGHT))
+        pygame.display.set_caption("The Physics of War")
+        self.weapons = load_weapons()
+        self.killed_phrases = load_killed_phrases()
+        self.terrain = Terrain()
+        self.tanks = []
+        self.order = []
+        self.num_players = num_players
+        self.wall = wall
+        self.trace = trace
+        self.real_time = real_time
+        self.rng = rng or random.Random()
+        self.font = pygame.font.Font(None, 28)
+        self.small_font = pygame.font.Font(None, 24)
+        self.quit = False
+        self.running = True
+
+    def run(self):
+        self.setup()
+        while self.running and not self.quit:
+            if len([t for t in self.tanks if not t.dead]) <= 1:
+                break
+            for index in self.order:
+                tank = self.tanks[index]
+                if tank.dead:
+                    continue
+                self.take_turn(tank)
+                if self.quit or len([t for t in self.tanks if not t.dead]) <= 1:
+                    break
+        self.show_winner()
+
+    def setup(self):
+        self.terrain.generate(self.rng)
+        blocks = self.rng.sample(range(1, c.BLOCK_COUNT + 1), self.num_players)
+        self.tanks = []
+        for i, block in enumerate(blocks):
+            x = block * c.BLOCK_WIDTH - c.BLOCK_WIDTH // 2
+            y = self.terrain.height_at(x) + 1
+            self.tanks.append(Tank(x=x, y=y, color_index=i, name=f"Player {i + 1}"))
+        self.order = list(range(self.num_players))
+        self.rng.shuffle(self.order)
+        self.draw_scene()
+
+    def take_turn(self, tank):
+        if not self.aim(tank):
+            return
+        if tank.weapon != 0:
+            tank.inventory[tank.weapon] -= 1
+        self.combat_flight(tank)
+        self.draw_scene()
+
+    def initial_aim(self, tank):
+        if tank.xv == 0:
+            theta = 90
+        else:
+            theta = round(math.degrees(math.atan2(tank.yv, tank.xv))) % 360
+        speed = min(round(math.hypot(tank.xv, tank.yv)), tank.health * 10)
+        return theta, speed
+
+    def next_weapon(self, tank, current):
+        choice = current
+        while True:
+            choice = 0 if choice == len(self.weapons) - 1 else choice + 1
+            if tank.inventory[choice] > 0:
+                return choice
+
+    def aim(self, tank):
+        theta, speed = self.initial_aim(tank)
+        weapon = 0
+        while not self.quit:
+            self.draw_scene(aim=(tank, theta, speed, weapon))
+            event = pygame.event.wait()
+            if event.type == pygame.QUIT:
+                self.quit = True
+            elif event.type == pygame.KEYDOWN:
+                key = event.key
+                if key == pygame.K_ESCAPE:
+                    if self.confirm_quit():
+                        self.quit = True
+                elif key == pygame.K_UP:
+                    speed = min(speed + 1, tank.health * 10)
+                elif key == pygame.K_DOWN:
+                    speed = max(speed - 1, 0)
+                elif key == pygame.K_LEFT:
+                    theta = 0 if theta >= 180 else theta + 1
+                elif key == pygame.K_RIGHT:
+                    theta = 180 if theta <= 0 else theta - 1
+                elif key in (pygame.K_4, pygame.K_KP4):
+                    theta = 0 if theta > 170 else theta + 10
+                elif key in (pygame.K_6, pygame.K_KP6):
+                    theta = 180 if theta < 10 else theta - 10
+                elif key in (pygame.K_8, pygame.K_KP8):
+                    speed = min(speed + 5, tank.health * 10)
+                elif key in (pygame.K_5, pygame.K_KP5):
+                    speed = max(speed - 5, 0)
+                elif key == pygame.K_TAB:
+                    weapon = self.next_weapon(tank, weapon)
+                elif key in (pygame.K_RETURN, pygame.K_SPACE):
+                    tank.xv = round(speed * math.cos(math.radians(theta)))
+                    tank.yv = round(speed * math.sin(math.radians(theta)))
+                    tank.weapon = weapon
+                    return True
+        return False
+
+    def combat_flight(self, shooter):
+        weapon = self.weapons[shooter.weapon]
+        wrap = self.wall == c.WALL_WRAP
+        xv, yv = shooter.xv, shooter.yv
+        if xv == 0:
+            x, y = shooter.x, shooter.y + c.GUN_LENGTH
+        else:
+            length = math.hypot(xv, yv)
+            x = round(shooter.x + c.GUN_LENGTH * xv / length)
+            y = round(shooter.y + c.GUN_LENGTH * yv / length)
+        kills = 0
+        end = False
+        trail = []
+        while not end and not self.quit:
+            self.draw_scene(missile=(x, y), trail=trail)
+            self.pause(c.FLIGHT_FRAME_MS)
+            for t in self.tanks:
+                if t.dead:
+                    continue
+                distance = math.hypot(t.x - x, t.y - y)
+                if distance <= c.DIRECT_HIT_DIST and y >= t.y - 2:
+                    t.dead = True
+                    self.explosion(x, y, weapon)
+                    self.terrain.carve(x, y, weapon.radius, wrap)
+                    self.tank_explosion(t)
+                    self.terrain.carve(t.x, t.y, 40, wrap)
+                    self.dead_message(t, shooter)
+                    end = True
+                    kills = -1 if t is shooter else 1
+            if x > c.WIDTH:
+                if self.wall == c.WALL_NORMAL:
+                    end = True
+                elif self.wall == c.WALL_WRAP:
+                    x = 1
+                else:
+                    xv = -xv
+                    x = c.WIDTH
+            elif x < 1:
+                if self.wall == c.WALL_NORMAL:
+                    end = True
+                elif self.wall == c.WALL_WRAP:
+                    x = c.WIDTH
+                else:
+                    xv = -xv
+                    x = 1
+            if y > c.HEIGHT and self.wall == c.WALL_RUBBER:
+                yv = -yv
+            self.handle_flight_events()
+            if end or self.quit:
+                break
+            if 1 <= x <= c.WIDTH and y <= self.terrain.height_at(x):
+                break
+            if self.trace:
+                trail.append((x, y))
+            yv -= c.GRAVITY
+            x += xv
+            y += yv
+        if not end and not self.quit and 1 <= x <= c.WIDTH and y <= self.terrain.height_at(x):
+            self.explosion(x, y, weapon)
+            self.pause(200)
+            self.terrain.carve(x, y, weapon.radius, wrap)
+            self.draw_scene()
+        return kills + self.settle_tanks(shooter)
+
+    def settle_tanks(self, shooter):
+        kills = 0
+        wrap = self.wall == c.WALL_WRAP
+        for t in self.tanks:
+            if t.dead:
+                continue
+            ground_y = self.terrain.height_at(t.x) + 1
+            if t.y != ground_y:
+                t.health -= (t.y - ground_y) // 20
+                t.y = ground_y
+                for dx in range(-20, 21):
+                    nx = t.x + dx
+                    if 0 <= nx <= c.WIDTH + 1 and self.terrain.heights[nx] >= t.y:
+                        self.terrain.heights[nx] = t.y - 1
+                self.draw_scene()
+                self.pause(200)
+        for t in self.tanks:
+            if t.health <= 0 and not t.dead:
+                t.dead = True
+                kills += -1 if t is shooter else 1
+                self.tank_explosion(t)
+                self.terrain.carve(t.x, t.y, 40, wrap)
+                self.dead_message(t, shooter)
+                self.draw_scene()
+        return kills
+
+    def explosion(self, x, y, weapon):
+        wrap = self.wall == c.WALL_WRAP
+        for ring in range(1, weapon.blast + 1):
+            radius = ring * 10
+            self.draw_explosion_circle(x, y, radius)
+            for t in self.tanks:
+                if t.dead:
+                    continue
+                distance = math.hypot(t.x - x, t.y - y)
+                if distance <= radius + 20 or (wrap and abs(distance - c.WIDTH) <= radius + 20):
+                    t.health -= 1
+            self.pause(50)
+
+    def draw_explosion_circle(self, x, y, radius):
+        pygame.draw.circle(self.screen, c.MISSILE_COLOR, (x, sy(y)), radius)
+        if self.wall == c.WALL_WRAP:
+            if x - radius < 1:
+                pygame.draw.circle(self.screen, c.MISSILE_COLOR, (x + c.WIDTH, sy(y)), radius)
+            elif x + radius > c.WIDTH:
+                pygame.draw.circle(self.screen, c.MISSILE_COLOR, (x - c.WIDTH, sy(y)), radius)
+        pygame.display.flip()
+
+    def tank_explosion(self, t):
+        radius = c.TANK_RADIUS
+        for _ in range(10):
+            radius += 2
+            pygame.draw.circle(self.screen, c.MISSILE_COLOR, (t.x, sy(t.y)), radius)
+            pygame.display.flip()
+            self.pause(40)
+        self.draw_scene()
+
+    def dead_message(self, victim, shooter):
+        phrase = self.rng.choice(self.killed_phrases)
+        self.draw_centered(f"{victim.name}{phrase}{shooter.name}!")
+        if not self.real_time:
+            self.draw_scene()
+            return
+        while True:
+            event = pygame.event.wait()
+            if event.type == pygame.QUIT:
+                self.quit = True
+                return
+            if event.type == pygame.KEYDOWN:
+                if event.key == pygame.K_ESCAPE and self.confirm_quit():
+                    self.quit = True
+                self.draw_scene()
+                return
+
+    def handle_flight_events(self):
+        for event in pygame.event.get():
+            if event.type == pygame.QUIT:
+                self.quit = True
+            elif event.type == pygame.KEYDOWN and event.key == pygame.K_ESCAPE:
+                if self.confirm_quit():
+                    self.quit = True
+
+    def confirm_quit(self):
+        if not self.real_time:
+            return False
+        self.draw_centered("Do you really want to quit? (y/n)")
+        while True:
+            event = pygame.event.wait()
+            if event.type == pygame.QUIT:
+                return True
+            if event.type == pygame.KEYDOWN:
+                if event.key == pygame.K_y:
+                    return True
+                if event.key == pygame.K_n:
+                    self.draw_scene()
+                    return False
+
+    def show_winner(self):
+        alive = [t for t in self.tanks if not t.dead]
+        if len(alive) == 1 and not self.quit:
+            self.draw_centered(f"{alive[0].name} wins!")
+            if self.real_time:
+                while True:
+                    event = pygame.event.wait()
+                    if event.type == pygame.QUIT or event.type == pygame.KEYDOWN:
+                        break
+        self.running = False
+
+    def pause(self, ms):
+        if self.real_time:
+            pygame.time.wait(ms)
+
+    def draw_centered(self, text):
+        self.draw_scene()
+        image = self.font.render(text, True, c.TEXT_COLOR)
+        rect = image.get_rect(center=(c.WIDTH // 2, sy(400)))
+        self.screen.blit(image, rect)
+        pygame.display.flip()
+
+    def draw_scene(self, aim=None, missile=None, trail=()):
+        self.screen.fill(c.BACKGROUND_COLOR)
+        self.terrain.draw(self.screen)
+        for t in self.tanks:
+            if not t.dead:
+                self.draw_tank(t)
+        if self.trace:
+            for tx, ty in trail:
+                pygame.draw.circle(self.screen, c.MISSILE_COLOR, (tx, sy(ty)), 2)
+        if missile:
+            pygame.draw.circle(self.screen, c.MISSILE_COLOR, (missile[0], sy(missile[1])), 2)
+        if aim:
+            tank, theta, speed, weapon = aim
+            self.draw_aim(tank, theta, speed, weapon)
+        pygame.display.flip()
+
+    def draw_tank(self, t):
+        color = c.TANK_COLORS[t.color_index % len(c.TANK_COLORS)]
+        points = []
+        for angle in range(0, 181, 10):
+            radians = math.radians(angle)
+            points.append(
+                (
+                    t.x + round(c.TANK_RADIUS * math.cos(radians)),
+                    sy(t.y + round(c.TANK_RADIUS * math.sin(radians))),
+                )
+            )
+        pygame.draw.polygon(self.screen, color, points)
+
+    def draw_aim(self, tank, theta, speed, weapon):
+        color = c.TANK_COLORS[tank.color_index % len(c.TANK_COLORS)]
+        end_x = tank.x + round(c.GUN_LENGTH * math.cos(math.radians(theta)))
+        end_y = tank.y + round(c.GUN_LENGTH * math.sin(math.radians(theta)))
+        pygame.draw.line(
+            self.screen, color, (tank.x, sy(tank.y)), (end_x, sy(end_y)), 2
+        )
+        display = 180 - theta if theta > 90 else theta
+        for text, x, y in [
+            (f"Angle:{display}", 600, 400),
+            (f"Speed:{speed}", 600, 380),
+            (f"Weapon:{self.weapons[weapon].name}", 500, 360),
+        ]:
+            image = self.small_font.render(text, True, c.TEXT_COLOR)
+            self.screen.blit(image, (x, sy(y)))

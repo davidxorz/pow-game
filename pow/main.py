@@ -1,19 +1,11 @@
 import pygame
 
-from pow.constants import FPS, HEIGHT, WIDTH
+from pow.game import Game
 
 
 def main():
-    pygame.init()
-    pygame.display.set_mode((WIDTH, HEIGHT))
-    pygame.display.set_caption("The Physics of War")
-    clock = pygame.time.Clock()
-    running = True
-    while running:
-        for event in pygame.event.get():
-            if event.type == pygame.QUIT:
-                running = False
-        clock.tick(FPS)
+    game = Game()
+    game.run()
     pygame.quit()
 
 
