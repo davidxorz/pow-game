@@ -12,7 +12,7 @@ from pow.tank import Tank
 
 
 class Game:
-    def __init__(self, num_humans=1, ai_levels=(1,), wall=c.WALL_NORMAL, trace=False, real_time=True, rng=None):
+    def __init__(self, num_humans=1, ai_levels=(1,), wall=c.WALL_NORMAL, trace=False, real_time=True, rng=None, player_names=None):
         pygame.init()
         self.screen = pygame.display.set_mode((c.WIDTH, c.HEIGHT))
         pygame.display.set_caption("The Physics of War")
@@ -23,6 +23,7 @@ class Game:
         self.order = []
         self.num_humans = num_humans
         self.ai_levels = list(ai_levels)
+        self.player_names = player_names
         self.num_players = num_humans + len(self.ai_levels)
         self.wall = wall
         self.trace = trace
@@ -58,7 +59,8 @@ class Game:
             x = block * c.BLOCK_WIDTH - c.BLOCK_WIDTH // 2
             y = self.terrain.height_at(x) + 1
             if i < self.num_humans:
-                self.tanks.append(Tank(x=x, y=y, color_index=i, name=f"Player {i + 1}"))
+                name = self.player_names[i] if self.player_names else f"Player {i + 1}"
+                self.tanks.append(Tank(x=x, y=y, color_index=i, name=name))
             else:
                 level = self.ai_levels[i - self.num_humans]
                 name = f"{AI_NAMES[level]}{i - self.num_humans + 1}"

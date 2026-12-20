@@ -14,12 +14,12 @@ python -m pow
 
 ## Playing
 
-By default you play against the Penguinis AI. Configure players by editing the
-`Game(...)` call in `pow/main.py`: `Game(num_humans=2)` for hot-seat,
-`Game(num_humans=1, ai_levels=[2, 3])` for two AI opponents.
+Run the game and use the main menu: Declare War (choose human/AI players and
+their names), Mission Briefing (controls and rules), View Intro, Options
+(missile trace and wall behavior), Declare Ceasefire (quit).
 
-Controls: arrow keys fine-tune angle/speed, numpad 4/6/8/5 for coarse adjustment,
-TAB switches weapons, ENTER fires, ESC quits.
+Controls in a match: arrow keys fine-tune angle/speed, numpad 4/6/8/5 for coarse
+adjustment, TAB switches weapons, ENTER fires, ESC quits.
 
 ## Layout
 
