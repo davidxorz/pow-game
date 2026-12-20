@@ -56,7 +56,7 @@ class TerrainTests(unittest.TestCase):
 
 class GameTests(unittest.TestCase):
     def make_game(self):
-        return Game(num_players=2, real_time=False, rng=random.Random(7))
+        return Game(num_humans=2, ai_levels=(), real_time=False, rng=random.Random(7))
 
     def test_setup(self):
         game = self.make_game()
