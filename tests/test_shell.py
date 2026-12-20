@@ -86,7 +86,7 @@ class WrapTests(ShellTestCase):
 
 class KeyRepeatTests(ShellTestCase):
     def test_key_repeat_enabled(self):
-        self.assertEqual(pygame.key.get_repeat(), (250, 40))
+        self.assertEqual(pygame.key.get_repeat(), (250, 60))
 
 
 if __name__ == "__main__":
