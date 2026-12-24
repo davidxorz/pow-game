@@ -1,0 +1,14 @@
+[
+  "WALLS:",
+  "       -NORMAL: No wall effects.",
+  "       -RUBBER: The wall reflects the missiles.",
+  "       -WRAP-AROUND: Missiles that leave either side of the screen enter through",
+  "               the other side of the screen.",
+  "",
+  "AI:",
+  "       -Penguinis is the best AI-it precisely calculates the speed, and usually hits its",
+  "           target.",
+  "       -Ms. Kuz shoots where there are more tanks.  She shoots randomly within a range",
+  "           of estimated speeds.",
+  "       -Asinus shoots completely randomly."
+]
