@@ -21,5 +21,16 @@ Then open http://localhost:8000 in a browser.
 
 ## Status
 
-Scaffold only: terrain and tank rendering. Gameplay (aiming, projectiles,
-AI, menus) will be ported from the pygame version in `pow/`.
+Core gameplay ported: two-player hot-seat with aiming, projectile physics,
+explosions and terrain destruction, falling damage, and win detection.
+AI opponents, menus, and the multi-round meta-game are future phases.
+
+## Controls
+
+Arrow keys fine-tune angle/speed, number keys 4/6/8/5 for coarse adjustment,
+TAB switches weapons, ENTER or SPACE fires. After a win, press any key to
+start a new match.
+
+## Tests
+
+    node --test tests/
