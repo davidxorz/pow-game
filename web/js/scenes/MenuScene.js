@@ -20,6 +20,7 @@ export class MenuScene extends Phaser.Scene {
   }
 
   create() {
+    this.cameras.main.setBackgroundColor(0xffffff);
     this.input.keyboard.addCapture([38, 40, 37, 39, 32]);
     this.input.keyboard.on('keydown', this.handleKey, this);
     this.showMain();
@@ -313,9 +314,15 @@ export class MenuScene extends Phaser.Scene {
   }
 
   clearUi() {
-    if (this.titleText) { this.titleText.destroy(); this.titleText = null; }
-    if (this.bufferText) { this.bufferText.destroy(); this.bufferText = null; }
-    if (this.itemTexts) { this.itemTexts.forEach(t => t.destroy()); this.itemTexts = null; }
-    if (this.cursor) { this.cursor.destroy(); this.cursor = null; }
+    if (this.titleText && this.titleText.active) this.titleText.destroy();
+    this.titleText = null;
+    if (this.bufferText && this.bufferText.active) this.bufferText.destroy();
+    this.bufferText = null;
+    if (this.itemTexts) {
+      this.itemTexts.forEach(t => { if (t.active) t.destroy(); });
+      this.itemTexts = null;
+    }
+    if (this.cursor && this.cursor.active) this.cursor.destroy();
+    this.cursor = null;
   }
 }

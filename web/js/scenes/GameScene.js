@@ -34,6 +34,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   create() {
+    this.cameras.main.setBackgroundColor(0xffffff);
     this.weapons = this.cache.json.get('weapons').map(w => ({ ...w, radius: w.blast * 10 }));
     this.killedPhrases = this.cache.json.get('killed');
     this.wall = this.config.wall || WALL_NORMAL;
@@ -73,6 +74,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   startRound() {
+    this.setMatchVisualsVisible(true);
     if (this.roundsPlayed > 0) {
       this.terrain = generateTerrain();
       this.placeTanksOnTerrain();
@@ -111,10 +113,12 @@ export class GameScene extends Phaser.Scene {
     const tank = this.tanks[this.currentIndex];
     if (tank.aiLevel > 0) {
       this.state = 'ai';
-      this.hud.setText(`${tank.name} is thinking...`);
+      this.messageText.setText(`${tank.name} is thinking...`).setVisible(true);
       this.time.delayedCall(700, () => this.runAiTurn(tank));
       return;
     }
+    tank.weapon = 0;
+    this.messageText.setVisible(false);
     this.aim = initialAim(tank);
     this.state = 'aim';
     this.updateHud();
@@ -123,6 +127,7 @@ export class GameScene extends Phaser.Scene {
 
   async runAiTurn(tank) {
     if (this.state !== 'ai' || this.tanks[this.currentIndex] !== tank) return;
+    this.messageText.setVisible(false);
     if (tank.aiLevel === 1) penguinTurn(this, tank);
     else if (tank.aiLevel === 2) msKuzTurn(this, tank);
     else asinusTurn(this, tank);
@@ -216,6 +221,7 @@ export class GameScene extends Phaser.Scene {
 
   async fire() {
     const tank = this.tanks[this.currentIndex];
+    if (tank.inventory[tank.weapon] <= 0) tank.weapon = 0;
     const v = velocityFromAim(this.aim.theta, this.aim.speed);
     tank.xv = v.xv;
     tank.yv = v.yv;
@@ -429,6 +435,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   drawShop() {
+    this.setMatchVisualsVisible(false);
     this.clearUi();
     const tank = this.shopTank;
     this.titleText = this.add.text(WIDTH / 2, 30, tank.name, { fontSize: '28px', color: '#141414' }).setOrigin(0.5);
@@ -451,6 +458,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   showScoreboard(final) {
+    this.setMatchVisualsVisible(false);
     this.clearUi();
     const ordered = sortScores(this.tanks);
     this.titleText = this.add.text(WIDTH / 2, 40, final ? 'FINAL SCORE' : 'UPDATED SCORE', { fontSize: '28px', color: '#141414' }).setOrigin(0.5);
@@ -477,9 +485,21 @@ export class GameScene extends Phaser.Scene {
   }
 
   clearUi() {
-    if (this.titleText) { this.titleText.destroy(); this.titleText = null; }
-    if (this.itemTexts) { this.itemTexts.forEach(t => t.destroy()); this.itemTexts = null; }
-    if (this.cursor) { this.cursor.destroy(); this.cursor = null; }
+    if (this.titleText && this.titleText.active) this.titleText.destroy();
+    this.titleText = null;
+    if (this.itemTexts) {
+      this.itemTexts.forEach(t => { if (t.active) t.destroy(); });
+      this.itemTexts = null;
+    }
+    if (this.cursor && this.cursor.active) this.cursor.destroy();
+    this.cursor = null;
+  }
+
+  setMatchVisualsVisible(visible) {
+    for (const g of [this.terrainGraphics, this.tankGraphics, this.projGraphics, this.effectGraphics, this.gunGraphics, this.trailGraphics]) {
+      g.setVisible(visible);
+    }
+    this.hud.setVisible(visible);
   }
 
   sleep(ms) {
