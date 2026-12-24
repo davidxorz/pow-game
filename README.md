@@ -29,4 +29,5 @@ adjustment, TAB switches weapons, ENTER fires, ESC quits.
 ## Layout
 
 - `pow/` — game source (pygame)
+- `web/` — web version (Phaser, early scaffold)
 - `data/` — data files from the original Turing version

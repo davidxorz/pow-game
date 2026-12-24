@@ -1,0 +1,8 @@
+[
+  { "name": "RPG-7", "blast": 1, "cost": 0 },
+  { "name": "Howitzer Shell", "blast": 2, "cost": 2 },
+  { "name": "V2 Rocket", "blast": 3, "cost": 5 },
+  { "name": "Cruise Missile", "blast": 5, "cost": 10 },
+  { "name": "Atomic Bomb", "blast": 10, "cost": 25 },
+  { "name": "Hydrogen Bomb", "blast": 16, "cost": 45 }
+]
