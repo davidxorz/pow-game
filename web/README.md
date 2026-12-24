@@ -21,9 +21,10 @@ Then open http://localhost:8000 in a browser.
 
 ## Status
 
-Core gameplay ported: two-player hot-seat with aiming, projectile physics,
-explosions and terrain destruction, falling damage, and win detection.
-AI opponents, menus, and the multi-round meta-game are future phases.
+Core gameplay and AI opponents ported. The default match is you against all
+three AIs (Penguinis, Ms. Kuz, Asinus) — edit the `setupPlayers(...)` call in
+`GameScene.startMatch()` to change the lineup. Menus and the multi-round
+meta-game are future phases.
 
 ## Controls
 

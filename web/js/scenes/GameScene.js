@@ -1,9 +1,10 @@
 import {
   WIDTH, TANK_RADIUS, GUN_LENGTH, WALL_NORMAL, WALL_WRAP, TANK_COLORS,
-  placeTanks, initialAim, velocityFromAim, adjustAim, startProjectile,
+  setupPlayers, initialAim, velocityFromAim, adjustAim, startProjectile,
   stepProjectile, checkDirectHit, applyExplosionRing, settleTanks,
 } from '../game.js';
 import { generateTerrain, carveTerrain } from '../terrain.js';
+import { penguinTurn, msKuzTurn, asinusTurn } from '../ai.js';
 
 const KEY_ACTIONS = {
   ArrowUp: 'up',
@@ -44,7 +45,8 @@ export class GameScene extends Phaser.Scene {
 
   startMatch() {
     this.terrain = generateTerrain();
-    this.tanks = placeTanks(this.terrain, 2, Math.random);
+    this.rng = Math.random;
+    this.tanks = setupPlayers(this.terrain, 1, [1, 2, 3], this.rng);
     this.currentIndex = 0;
     this.messageText.setVisible(false);
     this.onMessageDismiss = null;
@@ -60,10 +62,36 @@ export class GameScene extends Phaser.Scene {
       this.gameOver(alive[0]);
       return;
     }
-    this.aim = initialAim(this.tanks[this.currentIndex]);
+    const tank = this.tanks[this.currentIndex];
+    if (tank.aiLevel > 0) {
+      this.state = 'ai';
+      this.hud.setText(`${tank.name} is thinking...`);
+      this.time.delayedCall(700, () => this.runAiTurn(tank));
+      return;
+    }
+    this.aim = initialAim(tank);
     this.state = 'aim';
     this.updateHud();
     this.drawGun();
+  }
+
+  async runAiTurn(tank) {
+    if (this.state !== 'ai' || this.tanks[this.currentIndex] !== tank) return;
+    if (tank.aiLevel === 1) penguinTurn(this, tank);
+    else if (tank.aiLevel === 2) msKuzTurn(this, tank);
+    else asinusTurn(this, tank);
+    if (tank.weapon !== 0) tank.inventory[tank.weapon] -= 1;
+    const theta = tank.xv === 0 ? 90 : Math.atan2(tank.yv, tank.xv) * 180 / Math.PI;
+    const speed = Math.round(Math.hypot(tank.xv, tank.yv));
+    this.aim = { theta: ((Math.round(theta) % 360) + 360) % 360, speed };
+    this.updateHud();
+    this.drawGun();
+    await this.sleep(600);
+    this.projectile = startProjectile(tank);
+    this.state = 'flight';
+    this.gunGraphics.clear();
+    this.hud.setText('');
+    await this.runFlight();
   }
 
   nextTurn() {

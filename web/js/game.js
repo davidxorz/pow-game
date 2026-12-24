@@ -9,10 +9,11 @@ export const WALL_WRAP = 2;
 export const WALL_RUBBER = 3;
 
 export const TANK_COLORS = [0xdc322f, 0x268bd2, 0x859900, 0xd33682, 0x2aa198, 0xcb4b16];
+export const AI_NAMES = { 1: 'Penguinis', 2: 'Ms. Kuz', 3: 'Asinus' };
 
 export function createTank(x, y, index, name) {
   return {
-    x, y, xv: 0, yv: 20, health: 5, dead: false, weapon: 0,
+    x, y, xv: 0, yv: 20, health: 5, dead: false, weapon: 0, aiLevel: 0,
     inventory: [32767, 0, 0, 0, 0, 0], colorIndex: index, name,
   };
 }
@@ -26,6 +27,22 @@ export function placeTanks(terrain, count, rng = Math.random) {
   return blocks.slice(0, count).map((block, i) => {
     const x = block * 100 - 50;
     return createTank(x, terrain[x] + 1, i, `Player ${i + 1}`);
+  });
+}
+
+export function setupPlayers(terrain, numHumans, aiLevels, rng = Math.random) {
+  const total = numHumans + aiLevels.length;
+  const tanks = placeTanks(terrain, total, rng);
+  return tanks.map((tank, i) => {
+    if (i < numHumans) {
+      tank.name = `Player ${i + 1}`;
+      tank.aiLevel = 0;
+    } else {
+      const level = aiLevels[i - numHumans];
+      tank.aiLevel = level;
+      tank.name = `${AI_NAMES[level]}${i - numHumans + 1}`;
+    }
+    return tank;
   });
 }
 
