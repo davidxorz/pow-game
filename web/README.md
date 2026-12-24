@@ -15,16 +15,20 @@ Then open http://localhost:8000 in a browser.
 
 - `index.html` — entry point, loads Phaser from CDN
 - `js/main.js` — Phaser game config (700x450, matching the original)
-- `js/terrain.js` — heightmap terrain generation (same algorithm as the pygame port)
-- `js/scenes/TerrainScene.js` — renders terrain and tanks
+- `js/game.js` — pure game logic (tanks, aiming, projectiles, damage)
+- `js/ai.js` — AI opponents
+- `js/terrain.js` — heightmap generation and explosion carving
+- `js/scenes/MenuScene.js` — main menu, setup, options, briefing, intro
+- `js/scenes/GameScene.js` — matches: rendering and input
+- `js/ui.js` — UI helper functions
 - `data/` — game data converted from the original Turing format to JSON
 
 ## Status
 
-Core gameplay and AI opponents ported. The default match is you against all
-three AIs (Penguinis, Ms. Kuz, Asinus) — edit the `setupPlayers(...)` call in
-`GameScene.startMatch()` to change the lineup. Menus and the multi-round
-meta-game are future phases.
+The web version now includes the main menu (Declare War, Mission Briefing,
+View Intro, Options, Declare Ceasefire), player/AI setup with custom names,
+options for missile trace and wall behavior, and paged briefing screens.
+Matches are single-round; the multi-round meta-game is a future phase.
 
 ## Controls
 

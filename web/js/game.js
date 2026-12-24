@@ -30,12 +30,12 @@ export function placeTanks(terrain, count, rng = Math.random) {
   });
 }
 
-export function setupPlayers(terrain, numHumans, aiLevels, rng = Math.random) {
+export function setupPlayers(terrain, numHumans, aiLevels, rng = Math.random, playerNames = null) {
   const total = numHumans + aiLevels.length;
   const tanks = placeTanks(terrain, total, rng);
   return tanks.map((tank, i) => {
     if (i < numHumans) {
-      tank.name = `Player ${i + 1}`;
+      tank.name = playerNames && playerNames[i] ? playerNames[i] : `Player ${i + 1}`;
       tank.aiLevel = 0;
     } else {
       const level = aiLevels[i - numHumans];

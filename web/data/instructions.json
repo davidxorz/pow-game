@@ -1,0 +1,20 @@
+[
+  "INTRODUCTION:",
+  "       The objective of this game is simple: destroy your opponents",
+  "       with ballistic weapons before they destroy you.",
+  "",
+  "PLAYING THE GAME:",
+  "       When it is a human player's turn, his/her tank will have a gun pointing",
+  "       out of it.  The gun represents the direction of the shot.  In the top-right,",
+  "       the precise angle and speed are displayed.  To adjust these values finely",
+  "       (i.e. by one at a time), use the arrow keys.  UP will increase the speed,",
+  "       while DOWN will increase the speed.  LEFT will turn the gun towards the left,",
+  "       while RIGHT will turn the gun towards the right.  For rough adjustment, use",
+  "       the numeric keypad (remember to turn NUMLOCK on).  Use 8 to increase speed,",
+  "       5 to decrease speed, 4 to turn left, and 6 to turn right.  If you want to ",
+  "       change weapons, press TAB until you have the desired missile.  When finished",
+  "       aiming, press ENTER or SPACE BAR to fire.",
+  "",
+  "MISCELLANEOUS:",
+  "       If you want to quit the game at any time, press ESCAPE."
+]

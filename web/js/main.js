@@ -1,3 +1,4 @@
+import { MenuScene } from './scenes/MenuScene.js';
 import { GameScene } from './scenes/GameScene.js';
 
 const config = {
@@ -5,7 +6,7 @@ const config = {
   width: 700,
   height: 450,
   backgroundColor: '#ffffff',
-  scene: [GameScene],
+  scene: [MenuScene, GameScene],
 };
 
 new Phaser.Game(config);

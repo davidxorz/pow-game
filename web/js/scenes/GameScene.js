@@ -27,11 +27,17 @@ export class GameScene extends Phaser.Scene {
     this.load.json('killed', 'data/killed.json');
   }
 
+  init(config) {
+    this.config = config || {};
+  }
+
   create() {
     this.weapons = this.cache.json.get('weapons').map(w => ({ ...w, radius: w.blast * 10 }));
     this.killedPhrases = this.cache.json.get('killed');
-    this.wall = WALL_NORMAL;
+    this.wall = this.config.wall || WALL_NORMAL;
+    this.trace = this.config.trace || false;
     this.terrainGraphics = this.add.graphics();
+    this.trailGraphics = this.add.graphics();
     this.tankGraphics = this.add.graphics();
     this.projGraphics = this.add.graphics();
     this.effectGraphics = this.add.graphics();
@@ -46,7 +52,14 @@ export class GameScene extends Phaser.Scene {
   startMatch() {
     this.terrain = generateTerrain();
     this.rng = Math.random;
-    this.tanks = setupPlayers(this.terrain, 1, [1, 2, 3], this.rng);
+    const cfg = this.config;
+    this.tanks = setupPlayers(
+      this.terrain,
+      cfg.numHumans ?? 1,
+      cfg.aiLevels ?? [1, 2, 3],
+      this.rng,
+      cfg.playerNames || null
+    );
     this.currentIndex = 0;
     this.messageText.setVisible(false);
     this.onMessageDismiss = null;
@@ -163,6 +176,7 @@ export class GameScene extends Phaser.Scene {
     if (tank.weapon !== 0) tank.inventory[tank.weapon] -= 1;
     this.projectile = startProjectile(tank);
     this.state = 'flight';
+    this.trailGraphics.clear();
     this.gunGraphics.clear();
     this.hud.setText('');
     await this.runFlight();
@@ -277,8 +291,8 @@ export class GameScene extends Phaser.Scene {
     this.gunGraphics.clear();
     this.hud.setText('');
     const text = winner ? `${winner.name} wins!` : 'It is a draw!';
-    this.messageText.setText(`${text} Press any key to play again.`).setVisible(true);
-    this.onMessageDismiss = () => this.startMatch();
+    this.messageText.setText(`${text} Press any key for the main menu.`).setVisible(true);
+    this.onMessageDismiss = () => this.scene.start('menu');
   }
 
   sleep(ms) {
@@ -309,6 +323,10 @@ export class GameScene extends Phaser.Scene {
     this.projGraphics.clear();
     this.projGraphics.fillStyle(0xdc143c, 1);
     this.projGraphics.fillCircle(p.x, 449 - p.y, 2);
+    if (this.trace) {
+      this.trailGraphics.fillStyle(0xdc143c, 0.5);
+      this.trailGraphics.fillCircle(p.x, 449 - p.y, 1);
+    }
   }
 
   drawExplosionCircle(x, y, radius) {
