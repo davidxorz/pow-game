@@ -19,16 +19,18 @@ Then open http://localhost:8000 in a browser.
 - `js/ai.js` — AI opponents
 - `js/terrain.js` — heightmap generation and explosion carving
 - `js/scenes/MenuScene.js` — main menu, setup, options, briefing, intro
-- `js/scenes/GameScene.js` — matches: rendering and input
+- `js/scenes/GameScene.js` — matches: rendering, input, rounds, scoreboard, shop
+- `js/meta.js` — scoring, scoreboard sorting, and AI purchasing
 - `js/ui.js` — UI helper functions
 - `data/` — game data converted from the original Turing format to JSON
 
 ## Status
 
-The web version now includes the main menu (Declare War, Mission Briefing,
-View Intro, Options, Declare Ceasefire), player/AI setup with custom names,
-options for missile trace and wall behavior, and paged briefing screens.
-Matches are single-round; the multi-round meta-game is a future phase.
+The web version now has full feature parity with the pygame version: main
+menu, player/AI setup with custom names and round count, options for missile
+trace and wall behavior, briefing screens, multi-round matches with a
+scoreboard, and a weapon shop between rounds. Kills earn $5 and 5 points;
+winning a round earns $10 and 10 points.
 
 ## Controls
 

@@ -14,6 +14,7 @@ export const AI_NAMES = { 1: 'Penguinis', 2: 'Ms. Kuz', 3: 'Asinus' };
 export function createTank(x, y, index, name) {
   return {
     x, y, xv: 0, yv: 20, health: 5, dead: false, weapon: 0, aiLevel: 0,
+    wins: 0, kills: 0, points: 0, money: 0,
     inventory: [32767, 0, 0, 0, 0, 0], colorIndex: index, name,
   };
 }

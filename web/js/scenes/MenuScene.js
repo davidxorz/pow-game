@@ -6,6 +6,7 @@ const BRIEFING_ITEMS = ['Controls', 'Walls & AI', 'Back'];
 const AI_MENU_NAMES = ['Penguinis', 'Ms. Kuz', 'Asinus'];
 const WALL_NAMES = { [WALL_NORMAL]: 'NORMAL', [WALL_WRAP]: 'WRAP-AROUND', [WALL_RUBBER]: 'RUBBER' };
 const LINES_PER_PAGE = 8;
+const ROUND_ITEMS = ['10', '20', '50', '100', 'Other (1-100)'];
 
 export class MenuScene extends Phaser.Scene {
   constructor() {
@@ -68,6 +69,7 @@ export class MenuScene extends Phaser.Scene {
     this.names = [];
     this.comps = 1;
     this.aiLevels = [];
+    this.numRounds = 10;
     this.buffer = '';
     this.drawPrompt('How many human players? (1-6)', this.buffer);
   }
@@ -77,6 +79,7 @@ export class MenuScene extends Phaser.Scene {
       numHumans: this.humans,
       aiLevels: this.aiLevels,
       playerNames: this.names,
+      numRounds: this.numRounds,
       wall: this.settings.wall,
       trace: this.settings.trace,
     });
@@ -103,7 +106,7 @@ export class MenuScene extends Phaser.Scene {
       else this.showMain();
       return;
     }
-    if (this.state === 'main' || this.state === 'briefing' || this.state === 'setupAI') {
+    if (this.state === 'main' || this.state === 'briefing' || this.state === 'setupAI' || this.state === 'setupRounds') {
       this.handleMenuKey(key);
     } else if (this.state === 'options') {
       this.handleOptionsKey(key);
@@ -111,12 +114,15 @@ export class MenuScene extends Phaser.Scene {
       this.handleNumberKey(key);
     } else if (this.state === 'setupNames') {
       this.handleNameKey(key, event);
+    } else if (this.state === 'setupRoundsOther') {
+      this.handleRoundsOtherKey(key);
     }
   }
 
   handleMenuKey(key) {
     const count = this.state === 'main' ? MAIN_ITEMS.length
-      : this.state === 'briefing' ? BRIEFING_ITEMS.length : AI_MENU_NAMES.length;
+      : this.state === 'briefing' ? BRIEFING_ITEMS.length
+      : this.state === 'setupRounds' ? ROUND_ITEMS.length : AI_MENU_NAMES.length;
     if (key === 'ArrowUp') {
       this.index = menuMove(this.index, -1, count);
       this.redrawMenu();
@@ -131,6 +137,7 @@ export class MenuScene extends Phaser.Scene {
   redrawMenu() {
     if (this.state === 'main') this.drawMenu('THE PHYSICS OF WAR', MAIN_ITEMS, this.index);
     else if (this.state === 'briefing') this.drawMenu('MISSION BRIEFING', BRIEFING_ITEMS, this.index);
+    else if (this.state === 'setupRounds') this.drawMenu('How many rounds?', ROUND_ITEMS, this.index);
     else this.drawMenu(`Intelligence of computer player #${this.aiIndex + 1}`, AI_MENU_NAMES, this.index);
   }
 
@@ -152,6 +159,16 @@ export class MenuScene extends Phaser.Scene {
       if (this.aiIndex < this.comps) {
         this.drawMenu(`Intelligence of computer player #${this.aiIndex + 1}`, AI_MENU_NAMES, this.index);
       } else {
+        this.state = 'setupRounds';
+        this.drawMenu('How many rounds?', ROUND_ITEMS, this.index);
+      }
+    } else if (this.state === 'setupRounds') {
+      if (this.index === 4) {
+        this.state = 'setupRoundsOther';
+        this.buffer = '';
+        this.drawPrompt('Enter number of rounds (1-100):', this.buffer);
+      } else {
+        this.numRounds = [10, 20, 50, 100][this.index];
         this.startGame();
       }
     }
@@ -173,7 +190,9 @@ export class MenuScene extends Phaser.Scene {
       this.comps = value;
       this.buffer = '';
       if (this.comps === 0) {
-        this.startGame();
+        this.index = 0;
+        this.state = 'setupRounds';
+        this.drawMenu('How many rounds?', ROUND_ITEMS, this.index);
       } else {
         this.aiIndex = 0;
         this.index = 0;
@@ -200,6 +219,23 @@ export class MenuScene extends Phaser.Scene {
     }
     this.buffer = applyTextKey(this.buffer, key, key.length === 1 ? key : '');
     this.drawPrompt(prompt, this.buffer);
+  }
+
+  handleRoundsOtherKey(key) {
+    if (key === 'Enter') {
+      const value = parseInt(this.buffer, 10);
+      if (value >= 1 && value <= 100) {
+        this.numRounds = value;
+        this.startGame();
+      }
+      return;
+    }
+    if (key === 'Backspace') {
+      this.buffer = this.buffer.slice(0, -1);
+    } else if (/^[0-9]$/.test(key) && this.buffer.length < 3) {
+      this.buffer += key;
+    }
+    this.drawPrompt('Enter number of rounds (1-100):', this.buffer);
   }
 
   handleOptionsKey(key) {

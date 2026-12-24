@@ -5,6 +5,8 @@ import {
 } from '../game.js';
 import { generateTerrain, carveTerrain } from '../terrain.js';
 import { penguinTurn, msKuzTurn, asinusTurn } from '../ai.js';
+import { sortScores, aiPurchase, applyRoundScoring, applyWinnerBonus } from '../meta.js';
+import { menuMove } from '../ui.js';
 
 const KEY_ACTIONS = {
   ArrowUp: 'up',
@@ -22,13 +24,13 @@ export class GameScene extends Phaser.Scene {
     super('game');
   }
 
+  init(config) {
+    this.config = config || {};
+  }
+
   preload() {
     this.load.json('weapons', 'data/weapons.json');
     this.load.json('killed', 'data/killed.json');
-  }
-
-  init(config) {
-    this.config = config || {};
   }
 
   create() {
@@ -36,6 +38,7 @@ export class GameScene extends Phaser.Scene {
     this.killedPhrases = this.cache.json.get('killed');
     this.wall = this.config.wall || WALL_NORMAL;
     this.trace = this.config.trace || false;
+    this.numRounds = this.config.numRounds ?? 1;
     this.terrainGraphics = this.add.graphics();
     this.trailGraphics = this.add.graphics();
     this.tankGraphics = this.add.graphics();
@@ -60,21 +63,51 @@ export class GameScene extends Phaser.Scene {
       this.rng,
       cfg.playerNames || null
     );
-    this.currentIndex = 0;
-    this.messageText.setVisible(false);
-    this.onMessageDismiss = null;
+    this.roundsPlayed = 0;
+    this.order = this.tanks.map((t, i) => i);
+    for (let i = this.order.length - 1; i > 0; i--) {
+      const j = Math.floor(this.rng() * (i + 1));
+      [this.order[i], this.order[j]] = [this.order[j], this.order[i]];
+    }
+    this.startRound();
+  }
+
+  startRound() {
+    if (this.roundsPlayed > 0) {
+      this.terrain = generateTerrain();
+      this.placeTanksOnTerrain();
+    }
+    this.roundKills = new Array(this.tanks.length).fill(0);
+    this.deathOrder = [];
+    this.countedDead = this.tanks.map(() => false);
+    this.turnPos = 0;
+    this.currentIndex = this.order[0];
+    this.clearUi();
     this.redrawTerrain();
     this.redrawTanks();
     this.clearEffects();
+    this.trailGraphics.clear();
     this.startTurn();
   }
 
-  startTurn() {
-    const alive = this.tanks.filter(t => !t.dead);
-    if (alive.length <= 1) {
-      this.gameOver(alive[0]);
-      return;
+  placeTanksOnTerrain() {
+    const blocks = [1, 2, 3, 4, 5, 6, 7];
+    for (let i = blocks.length - 1; i > 0; i--) {
+      const j = Math.floor(this.rng() * (i + 1));
+      [blocks[i], blocks[j]] = [blocks[j], blocks[i]];
     }
+    this.tanks.forEach((t, i) => {
+      t.x = blocks[i] * 100 - 50;
+      t.y = this.terrain[t.x] + 1;
+      t.xv = 0;
+      t.yv = 20;
+      t.health = 5;
+      t.dead = false;
+      t.weapon = 0;
+    });
+  }
+
+  startTurn() {
     const tank = this.tanks[this.currentIndex];
     if (tank.aiLevel > 0) {
       this.state = 'ai';
@@ -102,6 +135,7 @@ export class GameScene extends Phaser.Scene {
     await this.sleep(600);
     this.projectile = startProjectile(tank);
     this.state = 'flight';
+    this.trailGraphics.clear();
     this.gunGraphics.clear();
     this.hud.setText('');
     await this.runFlight();
@@ -109,29 +143,41 @@ export class GameScene extends Phaser.Scene {
 
   nextTurn() {
     do {
-      this.currentIndex = (this.currentIndex + 1) % this.tanks.length;
-    } while (this.tanks[this.currentIndex].dead);
+      this.turnPos = (this.turnPos + 1) % this.order.length;
+    } while (this.tanks[this.order[this.turnPos]].dead);
+    this.currentIndex = this.order[this.turnPos];
     this.startTurn();
   }
 
   handleKey(event) {
-    if (this.state === 'message' || this.state === 'gameover') {
+    const key = event.key;
+    if (this.state === 'scoreboard') {
+      const callback = this.onScoreboardDismiss;
+      this.onScoreboardDismiss = null;
+      if (callback) callback();
+      return;
+    }
+    if (this.state === 'shop') {
+      this.handleShopKey(key);
+      return;
+    }
+    if (this.state === 'message') {
       const callback = this.onMessageDismiss;
       this.onMessageDismiss = null;
       if (callback) callback();
       return;
     }
     if (this.state !== 'aim') return;
-    if (event.key === 'Tab') {
+    if (key === 'Tab') {
       event.preventDefault();
       this.cycleWeapon();
       return;
     }
-    if (event.key === 'Enter' || event.key === ' ') {
+    if (key === 'Enter' || key === ' ') {
       this.fire();
       return;
     }
-    const action = KEY_ACTIONS[event.key];
+    const action = KEY_ACTIONS[key];
     if (action) {
       const tank = this.tanks[this.currentIndex];
       this.aim = adjustAim(this.aim, action, tank.health * 10);
@@ -212,6 +258,7 @@ export class GameScene extends Phaser.Scene {
     this.state = 'explosion';
     victim.dead = true;
     const shooter = this.tanks[this.currentIndex];
+    this.roundKills[this.currentIndex] += victim === shooter ? -1 : 1;
     const p = this.projectile;
     await this.explode(p.x, p.y, weapon);
     carveTerrain(this.terrain, p.x, p.y, weapon.radius, this.wall === WALL_WRAP);
@@ -263,14 +310,16 @@ export class GameScene extends Phaser.Scene {
   async finishTurn() {
     this.state = 'settle';
     this.clearEffects();
+    const shooter = this.tanks[this.currentIndex];
     const events = settleTanks(this.terrain, this.tanks);
+    this.recordDeaths();
     if (events.some(e => e.type === 'fall')) {
       this.redrawTerrain();
       this.redrawTanks();
       await this.sleep(200);
     }
-    const shooter = this.tanks[this.currentIndex];
     for (const e of events.filter(e => e.type === 'death')) {
+      this.roundKills[this.currentIndex] += e.tank === shooter ? -1 : 1;
       await this.tankDeathAnimation(e.tank);
       carveTerrain(this.terrain, e.tank.x, e.tank.y, 40, this.wall === WALL_WRAP);
       this.redrawTerrain();
@@ -279,20 +328,158 @@ export class GameScene extends Phaser.Scene {
     }
     const alive = this.tanks.filter(t => !t.dead);
     if (alive.length <= 1) {
-      this.gameOver(alive[0]);
+      this.finishRound();
+      const final = this.roundsPlayed >= this.numRounds;
+      this.showScoreboard(final);
+      this.state = 'scoreboard';
+      this.onScoreboardDismiss = () => this.afterScoreboard(final);
       return;
     }
     this.nextTurn();
   }
 
-  gameOver(winner) {
-    this.state = 'gameover';
-    this.clearEffects();
-    this.gunGraphics.clear();
-    this.hud.setText('');
-    const text = winner ? `${winner.name} wins!` : 'It is a draw!';
-    this.messageText.setText(`${text} Press any key for the main menu.`).setVisible(true);
-    this.onMessageDismiss = () => this.scene.start('menu');
+  recordDeaths() {
+    this.tanks.forEach((t, i) => {
+      if (t.dead && !this.countedDead[i]) {
+        this.countedDead[i] = true;
+        this.deathOrder.push(i);
+      }
+    });
+  }
+
+  finishRound() {
+    const alive = this.tanks.map((t, i) => (t.dead ? -1 : i)).filter(i => i >= 0);
+    if (alive.length === 1) {
+      applyWinnerBonus(this.tanks[alive[0]]);
+      this.nextOrder = [...this.deathOrder, ...alive];
+    } else if (this.deathOrder.length === this.tanks.length) {
+      this.nextOrder = [...this.deathOrder];
+    } else {
+      this.nextOrder = [...this.order];
+    }
+    applyRoundScoring(this.tanks, this.roundKills);
+    this.roundsPlayed += 1;
+  }
+
+  afterScoreboard(final) {
+    if (final) {
+      this.scene.start('menu');
+      return;
+    }
+    this.state = 'shop';
+    this.shopIndex = 0;
+    this.startNextShop();
+  }
+
+  startNextShop() {
+    while (this.shopIndex < this.tanks.length) {
+      const tank = this.tanks[this.shopIndex];
+      if (tank.money <= 0) {
+        this.shopIndex += 1;
+        continue;
+      }
+      if (tank.aiLevel > 0) {
+        aiPurchase(this.weapons, tank, this.rng);
+        this.shopIndex += 1;
+        continue;
+      }
+      this.shopTank = tank;
+      this.shopChoice = 0;
+      this.refreshShopAffordable();
+      this.state = 'shop';
+      this.drawShop();
+      return;
+    }
+    this.order = this.nextOrder;
+    this.startRound();
+  }
+
+  refreshShopAffordable() {
+    this.shopAffordable = this.weapons
+      .map((w, i) => ({ i, w }))
+      .filter(({ w }) => w.cost <= this.shopTank.money);
+  }
+
+  handleShopKey(key) {
+    const rows = this.shopAffordable.length + 1;
+    if (key === 'ArrowUp') {
+      this.shopChoice = menuMove(this.shopChoice, -1, rows);
+      this.drawShop();
+    } else if (key === 'ArrowDown') {
+      this.shopChoice = menuMove(this.shopChoice, 1, rows);
+      this.drawShop();
+    } else if (key === 'Escape') {
+      this.shopIndex += 1;
+      this.startNextShop();
+    } else if (key === 'Enter') {
+      if (this.shopChoice === this.shopAffordable.length) {
+        this.shopIndex += 1;
+        this.startNextShop();
+        return;
+      }
+      const { i, w } = this.shopAffordable[this.shopChoice];
+      if (w.cost > 0) {
+        this.shopTank.money -= w.cost;
+        this.shopTank.inventory[i] += 1;
+      }
+      this.refreshShopAffordable();
+      this.shopChoice = Math.min(this.shopChoice, this.shopAffordable.length);
+      this.drawShop();
+    }
+  }
+
+  drawShop() {
+    this.clearUi();
+    const tank = this.shopTank;
+    this.titleText = this.add.text(WIDTH / 2, 30, tank.name, { fontSize: '28px', color: '#141414' }).setOrigin(0.5);
+    this.itemTexts = [
+      this.add.text(500, 60, `Cash: $${tank.money}`, { fontSize: '20px', color: '#141414' }),
+    ];
+    for (const [text, x] of [['WEAPON', 50], ['COST', 350], ['INVENTORY', 450]]) {
+      this.itemTexts.push(this.add.text(x, 100, text, { fontSize: '20px', color: '#141414' }));
+    }
+    let y = 130;
+    this.shopAffordable.forEach(({ i, w }, row) => {
+      if (row === this.shopChoice) this.drawCursor(35, y + 8);
+      this.itemTexts.push(this.add.text(50, y, w.name, { fontSize: '20px', color: '#141414' }));
+      this.itemTexts.push(this.add.text(350, y, String(w.cost), { fontSize: '20px', color: '#141414' }));
+      this.itemTexts.push(this.add.text(450, y, String(tank.inventory[i]), { fontSize: '20px', color: '#141414' }));
+      y += 26;
+    });
+    if (this.shopChoice === this.shopAffordable.length) this.drawCursor(35, y + 8);
+    this.itemTexts.push(this.add.text(50, y, 'No more purchases', { fontSize: '20px', color: '#141414' }));
+  }
+
+  showScoreboard(final) {
+    this.clearUi();
+    const ordered = sortScores(this.tanks);
+    this.titleText = this.add.text(WIDTH / 2, 40, final ? 'FINAL SCORE' : 'UPDATED SCORE', { fontSize: '28px', color: '#141414' }).setOrigin(0.5);
+    this.itemTexts = [];
+    for (const [text, x] of [['NAME', 50], ['WINS', 250], ['KILLS', 350], ['POINTS', 450]]) {
+      this.itemTexts.push(this.add.text(x, 90, text, { fontSize: '20px', color: '#141414' }));
+    }
+    let y = 130;
+    for (const tank of ordered) {
+      this.itemTexts.push(this.add.text(50, y, tank.name, { fontSize: '20px', color: '#141414' }));
+      this.itemTexts.push(this.add.text(250, y, String(tank.wins), { fontSize: '20px', color: '#141414' }));
+      this.itemTexts.push(this.add.text(350, y, String(tank.kills), { fontSize: '20px', color: '#141414' }));
+      this.itemTexts.push(this.add.text(450, y, String(tank.points), { fontSize: '20px', color: '#141414' }));
+      y += 26;
+    }
+    this.itemTexts.push(this.add.text(220, 420, 'Press any key to continue...', { fontSize: '20px', color: '#141414' }));
+  }
+
+  drawCursor(x, y) {
+    if (!this.cursor) this.cursor = this.add.graphics();
+    this.cursor.clear();
+    this.cursor.fillStyle(0xdc143c, 1);
+    this.cursor.fillCircle(x, y, 5);
+  }
+
+  clearUi() {
+    if (this.titleText) { this.titleText.destroy(); this.titleText = null; }
+    if (this.itemTexts) { this.itemTexts.forEach(t => t.destroy()); this.itemTexts = null; }
+    if (this.cursor) { this.cursor.destroy(); this.cursor = null; }
   }
 
   sleep(ms) {
