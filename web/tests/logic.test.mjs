@@ -186,8 +186,8 @@ test('startProjectile rounds float velocities to integers', () => {
 });
 
 test('shouldEndRound honors elimination and the turn limit', () => {
-  assert.equal(shouldEndRound(1, 10, 50), true);
-  assert.equal(shouldEndRound(2, 49, 50), false);
-  assert.equal(shouldEndRound(2, 50, 50), true);
-  assert.equal(shouldEndRound(0, 50, 50), true);
+  assert.equal(shouldEndRound(1, 10, 100), true);
+  assert.equal(shouldEndRound(2, 99, 100), false);
+  assert.equal(shouldEndRound(2, 100, 100), true);
+  assert.equal(shouldEndRound(0, 100, 100), true);
 });

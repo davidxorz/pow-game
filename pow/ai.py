@@ -63,8 +63,8 @@ def penguin_turn(game, tank):
     if speed > tank.health * 10:
         speed = tank.health * 10
     tank.weapon = _select_weapon(game, tank, speed)
-    tank.xv = round(speed * cos_theta) * direction
-    tank.yv = round(speed * sin_theta)
+    tank.xv = speed * cos_theta * direction
+    tank.yv = speed * sin_theta
 
 
 def ms_kuz_turn(game, tank):
@@ -96,8 +96,8 @@ def ms_kuz_turn(game, tank):
     if speed > tank.health * 10:
         speed = tank.health * 10
     tank.weapon = _select_weapon(game, tank, speed)
-    tank.xv = round(_cosd(theta) * speed)
-    tank.yv = round(_sind(theta) * speed)
+    tank.xv = _cosd(theta) * speed
+    tank.yv = _sind(theta) * speed
     if shoot_left:
         tank.xv = -tank.xv
 
@@ -110,7 +110,7 @@ def asinus_turn(game, tank):
     if speed > tank.health * 10:
         speed = tank.health * 10
     tank.weapon = _select_weapon(game, tank, speed)
-    tank.xv = round(_cosd(theta) * speed)
-    tank.yv = round(_sind(theta) * speed)
+    tank.xv = _cosd(theta) * speed
+    tank.yv = _sind(theta) * speed
     if target.x - tank.x < 0:
         tank.xv = -tank.xv

@@ -19,7 +19,7 @@ const KEY_ACTIONS = {
   '5': 'coarseDown',
 };
 
-const MAX_TURNS_PER_ROUND = 50;
+const MAX_TURNS_PER_ROUND = 100;
 
 export class GameScene extends Phaser.Scene {
   constructor() {
@@ -315,7 +315,11 @@ export class GameScene extends Phaser.Scene {
     const phrase = this.killedPhrases[Math.floor(Math.random() * this.killedPhrases.length)];
     this.messageText.setText(`${victim.name}${phrase}${shooter.name}!`).setVisible(true);
     this.state = 'message';
-    await new Promise(resolve => { this.onMessageDismiss = resolve; });
+    await Promise.race([
+      new Promise(resolve => { this.onMessageDismiss = resolve; }),
+      this.sleep(5000),
+    ]);
+    this.onMessageDismiss = null;
     this.messageText.setVisible(false);
   }
 
@@ -447,7 +451,7 @@ export class GameScene extends Phaser.Scene {
     this.titleText = this.add.text(WIDTH / 2, 30, tank.name, { fontSize: '28px', color: '#141414' }).setOrigin(0.5);
     this.itemTexts = [
       this.add.text(500, 60, `Cash: $${tank.money}`, { fontSize: '20px', color: '#141414' }),
-      this.add.text(500, 85, roundsRemainingLabel(this.numRounds - this.roundsPlayed), { fontSize: '20px', color: '#141414' }),
+      this.add.text(10, 10, roundsRemainingLabel(this.numRounds - this.roundsPlayed), { fontSize: '18px', color: '#141414' }),
     ];
     for (const [text, x] of [['WEAPON', 50], ['COST', 350], ['INVENTORY', 450]]) {
       this.itemTexts.push(this.add.text(x, 100, text, { fontSize: '20px', color: '#141414' }));
