@@ -30,7 +30,10 @@ The web version now has full feature parity with the pygame version: main
 menu, player/AI setup with custom names and round count, options for missile
 trace and wall behavior, briefing screens, multi-round matches with a
 scoreboard, and a weapon shop between rounds. Kills earn $5 and 5 points;
-winning a round earns $10 and 10 points.
+winning a round earns $10 and 10 points. Rounds are limited to 50 turns; if
+the limit is reached, no winner is declared for that round. Tank velocities
+are tracked as floats internally and rounded only when firing, so the aim's
+angle and speed are restored exactly.
 
 ## Controls
 

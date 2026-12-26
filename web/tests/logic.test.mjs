@@ -5,7 +5,7 @@ import { generateTerrain, carveTerrain } from '../js/terrain.js';
 import {
   WALL_NORMAL, WALL_WRAP,
   createTank, placeTanks, initialAim, velocityFromAim, adjustAim,
-  startProjectile, stepProjectile, checkDirectHit, applyExplosionRing, settleTanks,
+  startProjectile, stepProjectile, checkDirectHit, applyExplosionRing, settleTanks, shouldEndRound,
 } from '../js/game.js';
 
 function seededRng(seed = 42) {
@@ -62,8 +62,8 @@ test('initialAim and velocityFromAim round-trip', () => {
   const tank = createTank(100, 101, 0, 'Player 1');
   assert.deepEqual(initialAim(tank), { theta: 90, speed: 20 });
   const v = velocityFromAim(90, 20);
-  assert.equal(v.xv, 0);
-  assert.equal(v.yv, 20);
+  assert.ok(Math.abs(v.xv) < 1e-9);
+  assert.ok(Math.abs(v.yv - 20) < 1e-9);
   tank.xv = 10;
   tank.yv = 0;
   assert.deepEqual(initialAim(tank), { theta: 0, speed: 10 });
@@ -157,4 +157,37 @@ test('settleTanks applies falling damage and deaths', () => {
   const events2 = settleTanks(terrain, tanks);
   assert.equal(faller.dead, true);
   assert.ok(events2.some(e => e.type === 'death' && e.tank === faller));
+});
+
+test('aim angle and speed are restored exactly from float velocities', () => {
+  const tank = createTank(100, 101, 0, 'Player 1');
+  for (const theta of [15, 30, 45, 60, 75, 120, 135]) {
+    for (const speed of [10, 15, 20, 33]) {
+      const v = velocityFromAim(theta, speed);
+      tank.xv = v.xv;
+      tank.yv = v.yv;
+      const aim = initialAim(tank);
+      assert.equal(aim.theta, theta, `theta ${theta} at speed ${speed}`);
+      assert.equal(aim.speed, speed, `speed ${speed} at theta ${theta}`);
+    }
+  }
+});
+
+test('startProjectile rounds float velocities to integers', () => {
+  const tank = createTank(100, 101, 0, 'Player 1');
+  const v = velocityFromAim(45, 15);
+  tank.xv = v.xv;
+  tank.yv = v.yv;
+  const p = startProjectile(tank);
+  assert.ok(Number.isInteger(p.xv));
+  assert.ok(Number.isInteger(p.yv));
+  assert.equal(p.xv, Math.round(v.xv));
+  assert.equal(p.yv, Math.round(v.yv));
+});
+
+test('shouldEndRound honors elimination and the turn limit', () => {
+  assert.equal(shouldEndRound(1, 10, 50), true);
+  assert.equal(shouldEndRound(2, 49, 50), false);
+  assert.equal(shouldEndRound(2, 50, 50), true);
+  assert.equal(shouldEndRound(0, 50, 50), true);
 });
