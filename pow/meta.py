@@ -1,6 +1,7 @@
 import pygame
 
 from pow import constants as c
+from pow.ui import rounds_remaining_label
 
 
 def sort_scores(tanks):
@@ -90,6 +91,8 @@ def shop_menu(game, tank, affordable):
         game.screen.blit(name, name.get_rect(center=(c.WIDTH // 2, 40)))
         cash = game.small_font.render(f"Cash: ${tank.money}", True, c.TEXT_COLOR)
         game.screen.blit(cash, (500, 70))
+        remaining = game.small_font.render(rounds_remaining_label(game.num_rounds - game.rounds_played), True, c.TEXT_COLOR)
+        game.screen.blit(remaining, (10, 10))
         for text, x in [("WEAPON", 50), ("COST", 350), ("INVENTORY", 450)]:
             image = game.small_font.render(text, True, c.TEXT_COLOR)
             game.screen.blit(image, (x, 100))

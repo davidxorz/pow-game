@@ -6,9 +6,13 @@ os.environ.setdefault("SDL_AUDIODRIVER", "dummy")
 import random
 import unittest
 
+import pygame
+
 from pow.data import load_killed_phrases, load_weapons
-from pow.game import Game
+from pow.game import Game, should_end_round, velocity_from_aim
 from pow.terrain import Terrain
+from pow.tank import Tank
+from pow.ui import round_label, rounds_remaining_label
 
 
 class DataTests(unittest.TestCase):
@@ -115,6 +119,60 @@ class GameTests(unittest.TestCase):
         kills = game.settle_tanks(shooter)
         self.assertTrue(other.dead)
         self.assertEqual(kills, 1)
+
+
+class GameplayTweakTests(unittest.TestCase):
+    def make_game(self):
+        return Game(num_humans=2, ai_levels=(), real_time=False, rng=random.Random(7))
+
+    def test_aim_restored_exactly_from_float_velocities(self):
+        game = self.make_game()
+        tank = Tank(x=100, y=101)
+        for theta in (15, 30, 45, 60, 75, 120, 135):
+            for speed in (10, 15, 20, 33):
+                tank.xv, tank.yv = velocity_from_aim(theta, speed)
+                restored_theta, restored_speed = game.initial_aim(tank)
+                self.assertEqual(restored_theta, theta)
+                self.assertEqual(restored_speed, speed)
+
+    def test_should_end_round(self):
+        self.assertTrue(should_end_round(1, 10, 100))
+        self.assertFalse(should_end_round(2, 99, 100))
+        self.assertTrue(should_end_round(2, 100, 100))
+
+    def test_round_labels(self):
+        self.assertEqual(round_label(1, 10), "round 1 of 10")
+        self.assertEqual(rounds_remaining_label(9), "9 rounds remaining")
+
+    def test_combat_flight_with_float_velocities(self):
+        game = self.make_game()
+        game.setup()
+        shooter, other = game.tanks
+        shooter.x, shooter.y = 100, game.terrain.height_at(100) + 1
+        other.x, other.y = 600, game.terrain.height_at(600) + 1
+        shooter.xv, shooter.yv = velocity_from_aim(45, 20)
+        kills = game.combat_flight(shooter)
+        self.assertIsInstance(kills, int)
+
+    def test_dead_message_times_out(self):
+        game = self.make_game()
+        game.setup()
+        game.real_time = True
+        pygame.event.clear()
+        start = pygame.time.get_ticks()
+        game.dead_message(game.tanks[0], game.tanks[1], timeout_ms=100)
+        self.assertLess(pygame.time.get_ticks() - start, 2000)
+        self.assertFalse(game.quit)
+
+    def test_dead_message_key_dismisses(self):
+        game = self.make_game()
+        game.setup()
+        game.real_time = True
+        pygame.event.clear()
+        pygame.event.post(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_SPACE))
+        start = pygame.time.get_ticks()
+        game.dead_message(game.tanks[0], game.tanks[1], timeout_ms=5000)
+        self.assertLess(pygame.time.get_ticks() - start, 1000)
 
 
 if __name__ == "__main__":

@@ -10,6 +10,16 @@ from pow.draw import sy
 from pow.meta import purchase_phase, show_scoreboard
 from pow.terrain import Terrain
 from pow.tank import Tank
+from pow.ui import round_label
+
+
+def velocity_from_aim(theta, speed):
+    radians = math.radians(theta)
+    return speed * math.cos(radians), speed * math.sin(radians)
+
+
+def should_end_round(alive_count, turn_count, max_turns):
+    return alive_count <= 1 or turn_count >= max_turns
 
 
 class Game:
@@ -27,6 +37,7 @@ class Game:
         self.ai_levels = list(ai_levels)
         self.player_names = player_names
         self.num_rounds = num_rounds
+        self.rounds_played = 0
         self.num_players = num_humans + len(self.ai_levels)
         self.wall = wall
         self.trace = trace
@@ -72,13 +83,14 @@ class Game:
             tank = self.tanks[i]
             tank.x = block * c.BLOCK_WIDTH - c.BLOCK_WIDTH // 2
             tank.y = self.terrain.height_at(tank.x) + 1
-            tank.xv, tank.yv = 0, 20
+            tank.xv, tank.yv = 0.0, 20.0
             tank.health = 5
             tank.dead = False
             tank.weapon = 0
         self.round_kills = [0] * self.num_players
         self.death_order = []
         self.counted_dead = [False] * self.num_players
+        self.turn_count = 0
         self.draw_scene()
 
     def setup(self):
@@ -87,19 +99,22 @@ class Game:
 
     def play_round(self):
         while self.running and not self.quit:
-            if len([t for t in self.tanks if not t.dead]) <= 1:
+            alive_count = len([t for t in self.tanks if not t.dead])
+            if should_end_round(alive_count, self.turn_count, c.MAX_TURNS_PER_ROUND):
                 break
             for index in self.order:
                 tank = self.tanks[index]
                 if tank.dead:
                     continue
+                self.turn_count += 1
                 if tank.ai_level == 0:
                     kills = self.take_turn(tank)
                 else:
                     kills = self.ai_take_turn(tank)
                 self.round_kills[index] += kills
                 self.record_deaths()
-                if self.quit or len([t for t in self.tanks if not t.dead]) <= 1:
+                alive_count = len([t for t in self.tanks if not t.dead])
+                if self.quit or should_end_round(alive_count, self.turn_count, c.MAX_TURNS_PER_ROUND):
                     break
 
     def record_deaths(self):
@@ -147,10 +162,7 @@ class Game:
         return kills
 
     def initial_aim(self, tank):
-        if tank.xv == 0:
-            theta = 90
-        else:
-            theta = round(math.degrees(math.atan2(tank.yv, tank.xv))) % 360
+        theta = round(math.degrees(math.atan2(tank.yv, tank.xv))) % 360
         speed = min(round(math.hypot(tank.xv, tank.yv)), tank.health * 10)
         return theta, speed
 
@@ -193,8 +205,7 @@ class Game:
                 elif key == pygame.K_TAB:
                     weapon = self.next_weapon(tank, weapon)
                 elif key in (pygame.K_RETURN, pygame.K_SPACE):
-                    tank.xv = round(speed * math.cos(math.radians(theta)))
-                    tank.yv = round(speed * math.sin(math.radians(theta)))
+                    tank.xv, tank.yv = velocity_from_aim(theta, speed)
                     tank.weapon = weapon
                     return True
         return False
@@ -202,7 +213,7 @@ class Game:
     def combat_flight(self, shooter):
         weapon = self.weapons[shooter.weapon]
         wrap = self.wall == c.WALL_WRAP
-        xv, yv = shooter.xv, shooter.yv
+        xv, yv = round(shooter.xv), round(shooter.yv)
         if xv == 0:
             x, y = shooter.x, shooter.y + c.GUN_LENGTH
         else:
@@ -320,14 +331,16 @@ class Game:
             self.pause(40)
         self.draw_scene()
 
-    def dead_message(self, victim, shooter):
+    def dead_message(self, victim, shooter, timeout_ms=None):
         phrase = self.rng.choice(self.killed_phrases)
         self.draw_centered(f"{victim.name}{phrase}{shooter.name}!")
         if not self.real_time:
             self.draw_scene()
             return
-        while True:
-            event = pygame.event.wait()
+        timeout = c.DEATH_MESSAGE_TIMEOUT_MS if timeout_ms is None else timeout_ms
+        deadline = pygame.time.get_ticks() + timeout
+        while pygame.time.get_ticks() < deadline:
+            event = pygame.event.poll()
             if event.type == pygame.QUIT:
                 self.quit = True
                 return
@@ -336,6 +349,8 @@ class Game:
                     self.quit = True
                 self.draw_scene()
                 return
+            pygame.time.wait(50)
+        self.draw_scene()
 
     def handle_flight_events(self):
         for event in pygame.event.get():
@@ -385,6 +400,8 @@ class Game:
         if aim:
             tank, theta, speed, weapon = aim
             self.draw_aim(tank, theta, speed, weapon)
+        round_image = self.small_font.render(round_label(self.rounds_played + 1, self.num_rounds), True, c.TEXT_COLOR)
+        self.screen.blit(round_image, (10, 10))
         pygame.display.flip()
 
     def draw_tank(self, t):
