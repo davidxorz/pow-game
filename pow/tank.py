@@ -7,8 +7,8 @@ class Tank:
     y: int
     name: str = ""
     color_index: int = 0
-    xv: int = 0
-    yv: int = 20
+    xv: float = 0.0
+    yv: float = 20.0
     health: int = 5
     dead: bool = False
     ai_level: int = 0

@@ -48,12 +48,7 @@ export function setupPlayers(terrain, numHumans, aiLevels, rng = Math.random, pl
 }
 
 export function initialAim(tank) {
-  let theta;
-  if (tank.xv === 0) {
-    theta = 90;
-  } else {
-    theta = ((Math.round(Math.atan2(tank.yv, tank.xv) * 180 / Math.PI) % 360) + 360) % 360;
-  }
+  const theta = ((Math.round(Math.atan2(tank.yv, tank.xv) * 180 / Math.PI) % 360) + 360) % 360;
   const speed = Math.min(Math.round(Math.hypot(tank.xv, tank.yv)), tank.health * 10);
   return { theta, speed };
 }
@@ -61,8 +56,8 @@ export function initialAim(tank) {
 export function velocityFromAim(theta, speed) {
   const radians = theta * Math.PI / 180;
   return {
-    xv: Math.round(speed * Math.cos(radians)),
-    yv: Math.round(speed * Math.sin(radians)),
+    xv: speed * Math.cos(radians),
+    yv: speed * Math.sin(radians),
   };
 }
 
@@ -82,15 +77,17 @@ export function adjustAim(aim, action, maxSpeed) {
 }
 
 export function startProjectile(tank) {
-  if (tank.xv === 0) {
-    return { x: tank.x, y: tank.y + GUN_LENGTH, xv: tank.xv, yv: tank.yv };
+  const xv = Math.round(tank.xv);
+  const yv = Math.round(tank.yv);
+  if (xv === 0) {
+    return { x: tank.x, y: tank.y + GUN_LENGTH, xv, yv };
   }
-  const length = Math.hypot(tank.xv, tank.yv);
+  const length = Math.hypot(xv, yv);
   return {
-    x: Math.round(tank.x + GUN_LENGTH * tank.xv / length),
-    y: Math.round(tank.y + GUN_LENGTH * tank.yv / length),
-    xv: tank.xv,
-    yv: tank.yv,
+    x: Math.round(tank.x + GUN_LENGTH * xv / length),
+    y: Math.round(tank.y + GUN_LENGTH * yv / length),
+    xv,
+    yv,
   };
 }
 
@@ -112,6 +109,10 @@ export function stepProjectile(p, terrain, wall) {
   x += xv;
   y += yv;
   return { x, y, xv, yv, out: false, groundHit: false };
+}
+
+export function shouldEndRound(aliveCount, turnCount, maxTurns) {
+  return aliveCount <= 1 || turnCount >= maxTurns;
 }
 
 export function checkDirectHit(p, tanks) {

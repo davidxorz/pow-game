@@ -15,3 +15,11 @@ export function digitInRange(key, low, high) {
   const value = Number(key);
   return value >= low && value <= high ? value : null;
 }
+
+export function roundLabel(current, total) {
+  return `round ${current} of ${total}`;
+}
+
+export function roundsRemainingLabel(remaining) {
+  return `${remaining} rounds remaining`;
+}

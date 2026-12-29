@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { menuMove, applyTextKey, digitInRange } from '../js/ui.js';
+import { menuMove, applyTextKey, digitInRange, roundLabel, roundsRemainingLabel } from '../js/ui.js';
 
 test('menuMove wraps in both directions', () => {
   assert.equal(menuMove(0, -1, 5), 4);
@@ -22,4 +22,9 @@ test('digitInRange validates single digits', () => {
   assert.equal(digitInRange('9', 1, 6), null);
   assert.equal(digitInRange('x', 1, 6), null);
   assert.equal(digitInRange('0', 0, 5), 0);
+});
+
+test('round labels use the requested formats', () => {
+  assert.equal(roundLabel(1, 10), 'round 1 of 10');
+  assert.equal(roundsRemainingLabel(9), '9 rounds remaining');
 });

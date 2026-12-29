@@ -1,12 +1,12 @@
 import {
   WIDTH, TANK_RADIUS, GUN_LENGTH, WALL_NORMAL, WALL_WRAP, TANK_COLORS,
   setupPlayers, initialAim, velocityFromAim, adjustAim, startProjectile,
-  stepProjectile, checkDirectHit, applyExplosionRing, settleTanks,
+  stepProjectile, checkDirectHit, applyExplosionRing, settleTanks, shouldEndRound,
 } from '../game.js';
 import { generateTerrain, carveTerrain } from '../terrain.js';
 import { penguinTurn, msKuzTurn, asinusTurn } from '../ai.js';
 import { sortScores, aiPurchase, applyRoundScoring, applyWinnerBonus } from '../meta.js';
-import { menuMove } from '../ui.js';
+import { menuMove, roundLabel, roundsRemainingLabel } from '../ui.js';
 
 const KEY_ACTIONS = {
   ArrowUp: 'up',
@@ -18,6 +18,8 @@ const KEY_ACTIONS = {
   '8': 'coarseUp',
   '5': 'coarseDown',
 };
+
+const MAX_TURNS_PER_ROUND = 100;
 
 export class GameScene extends Phaser.Scene {
   constructor() {
@@ -47,6 +49,7 @@ export class GameScene extends Phaser.Scene {
     this.effectGraphics = this.add.graphics();
     this.gunGraphics = this.add.graphics();
     this.hud = this.add.text(500, 20, '', { color: '#141414', fontSize: '18px' });
+    this.roundText = this.add.text(10, 10, '', { color: '#141414', fontSize: '18px' });
     this.messageText = this.add.text(100, 40, '', { color: '#141414', fontSize: '20px' }).setVisible(false);
     this.input.keyboard.addCapture([38, 40, 37, 39, 32, 9]);
     this.input.keyboard.on('keydown', this.handleKey, this);
@@ -82,8 +85,10 @@ export class GameScene extends Phaser.Scene {
     this.roundKills = new Array(this.tanks.length).fill(0);
     this.deathOrder = [];
     this.countedDead = this.tanks.map(() => false);
+    this.turnCount = 0;
     this.turnPos = 0;
     this.currentIndex = this.order[0];
+    this.roundText.setText(roundLabel(this.roundsPlayed + 1, this.numRounds));
     this.clearUi();
     this.redrawTerrain();
     this.redrawTanks();
@@ -110,6 +115,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   startTurn() {
+    this.turnCount += 1;
     const tank = this.tanks[this.currentIndex];
     if (tank.aiLevel > 0) {
       this.state = 'ai';
@@ -309,7 +315,11 @@ export class GameScene extends Phaser.Scene {
     const phrase = this.killedPhrases[Math.floor(Math.random() * this.killedPhrases.length)];
     this.messageText.setText(`${victim.name}${phrase}${shooter.name}!`).setVisible(true);
     this.state = 'message';
-    await new Promise(resolve => { this.onMessageDismiss = resolve; });
+    await Promise.race([
+      new Promise(resolve => { this.onMessageDismiss = resolve; }),
+      this.sleep(5000),
+    ]);
+    this.onMessageDismiss = null;
     this.messageText.setVisible(false);
   }
 
@@ -333,7 +343,7 @@ export class GameScene extends Phaser.Scene {
       await this.showDeathMessage(e.tank, shooter);
     }
     const alive = this.tanks.filter(t => !t.dead);
-    if (alive.length <= 1) {
+    if (shouldEndRound(alive.length, this.turnCount, MAX_TURNS_PER_ROUND)) {
       this.finishRound();
       const final = this.roundsPlayed >= this.numRounds;
       this.showScoreboard(final);
@@ -441,6 +451,7 @@ export class GameScene extends Phaser.Scene {
     this.titleText = this.add.text(WIDTH / 2, 30, tank.name, { fontSize: '28px', color: '#141414' }).setOrigin(0.5);
     this.itemTexts = [
       this.add.text(500, 60, `Cash: $${tank.money}`, { fontSize: '20px', color: '#141414' }),
+      this.add.text(10, 10, roundsRemainingLabel(this.numRounds - this.roundsPlayed), { fontSize: '18px', color: '#141414' }),
     ];
     for (const [text, x] of [['WEAPON', 50], ['COST', 350], ['INVENTORY', 450]]) {
       this.itemTexts.push(this.add.text(x, 100, text, { fontSize: '20px', color: '#141414' }));
@@ -500,6 +511,7 @@ export class GameScene extends Phaser.Scene {
       g.setVisible(visible);
     }
     this.hud.setVisible(visible);
+    this.roundText.setVisible(visible);
   }
 
   sleep(ms) {

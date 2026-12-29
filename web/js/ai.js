@@ -63,8 +63,8 @@ export function penguinTurn(state, tank) {
   }
   if (speed > tank.health * 10) speed = tank.health * 10;
   tank.weapon = selectWeapon(state, tank, speed);
-  tank.xv = Math.round(speed * cosTheta) * direction;
-  tank.yv = Math.round(speed * sinTheta);
+  tank.xv = speed * cosTheta * direction;
+  tank.yv = speed * sinTheta;
 }
 
 export function msKuzTurn(state, tank) {
@@ -96,8 +96,8 @@ export function msKuzTurn(state, tank) {
   let speed = randInt(minSpeed, maxSpeed, state.rng);
   if (speed > tank.health * 10) speed = tank.health * 10;
   tank.weapon = selectWeapon(state, tank, speed);
-  tank.xv = Math.round(cosd(theta) * speed);
-  tank.yv = Math.round(sind(theta) * speed);
+  tank.xv = cosd(theta) * speed;
+  tank.yv = sind(theta) * speed;
   if (shootLeft) tank.xv = -tank.xv;
 }
 
@@ -108,7 +108,7 @@ export function asinusTurn(state, tank) {
   let speed = randInt(10, 30, state.rng);
   if (speed > tank.health * 10) speed = tank.health * 10;
   tank.weapon = selectWeapon(state, tank, speed);
-  tank.xv = Math.round(cosd(theta) * speed);
-  tank.yv = Math.round(sind(theta) * speed);
+  tank.xv = cosd(theta) * speed;
+  tank.yv = sind(theta) * speed;
   if (target.x - tank.x < 0) tank.xv = -tank.xv;
 }
